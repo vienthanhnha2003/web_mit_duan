@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<title>Hóa đơn bán thuốc</title>
+
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+<script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+
+<style>
+.table th { background:#0d6efd; color:white; }
+</style>
+</head>
+
+<body class="bg-light">
+<div class="container mt-4">
+<div class="card shadow">
+<div class="card-header">
+    <h5>🧾 HÓA ĐƠN BÁN THUỐC</h5>
+</div>
+
+<div class="card-body">
+
+<!-- THÔNG TIN HÓA ĐƠN -->
+<div class="row mb-3">
+    <div class="col-md-4">
+        <label>Người bán</label>
+        <select id="nguoi_dung_id" class="form-control"></select>
+    </div>
+    <div class="col-md-4">
+        <label>Ngày bán</label>
+        <input type="datetime-local" id="ngay_ban" class="form-control">
+    </div>
+</div>
+
+<!-- CHỌN THUỐC -->
+<div class="row mb-3">
+    <div class="col-md-5">
+        <label>Thuốc</label>
+        <select id="thuoc_id" class="form-control"></select>
+    </div>
+    <div class="col-md-2">
+        <label>Số lượng</label>
+        <input type="number" id="so_luong" class="form-control" value="1">
+    </div>
+    <div class="col-md-3">
+        <label>Đơn giá</label>
+        <input type="number" id="don_gia" class="form-control" readonly>
+    </div>
+    <div class="col-md-2">
+        <button class="btn btn-success mt-4" id="btnAdd">➕ Thêm</button>
+    </div>
+</div>
+
+<!-- CHI TIẾT HÓA ĐƠN -->
+<table class="table table-bordered text-center">
+<thead>
+<tr>
+    <th>Thuốc</th>
+    <th>Số lượng</th>
+    <th>Đơn giá</th>
+    <th>Thành tiền</th>
+    <th>Xóa</th>
+</tr>
+</thead>
+<tbody id="cthd"></tbody>
+</table>
+
+<h5 class="text-end">Tổng tiền: <span id="tongTien">0</span> VNĐ</h5>
+
+<div class="text-end">
+    <button class="btn btn-primary" id="btnSave">💾 Lưu hóa đơn</button>
+</div>
+
+</div>
+</div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+
+<script>
+let cart = [];
+
+$(function () {
+    loadNguoiDung();
+    loadThuoc();
+
+    function loadNguoiDung() {
+        $.post("hoa_don_api.php", {action:'loadNguoiDung'}, function(data){
+            let opt='';
+            $.each(JSON.parse(data), function(i,v){
+                opt+=`<option value="${v.id}">${v.ten_dang_nhap}</option>`;
+            });
+            $("#nguoi_dung_id").html(opt);
+        });
+    }
+
+    function loadThuoc() {
+        $.post("hoa_don_api.php", {action:'loadThuoc'}, function(data){
+            let opt='';
+            $.each(JSON.parse(data), function(i,v){
+                opt+=`<option data-gia="${v.gia_ban}" value="${v.id}">${v.ten_thuoc}</option>`;
+            });
+            $("#thuoc_id").html(opt);
+            $("#don_gia").val($("#thuoc_id option:selected").data("gia"));
+        });
+    }
+
+    $("#thuoc_id").change(function(){
+        $("#don_gia").val($(this).find(":selected").data("gia"));
+    });
+
+    $("#btnAdd").click(function(){
+        let ten = $("#thuoc_id option:selected").text();
+        let thuoc_id = $("#thuoc_id").val();
+        let sl = $("#so_luong").val();
+        let gia = $("#don_gia").val();
+        let tt = sl * gia;
+
+        cart.push({thuoc_id, ten, sl, gia, tt});
+        render();
+    });
+
+    function render(){
+        let html="", tong=0;
+        $.each(cart,function(i,v){
+            tong+=v.tt;
+            html+=`
+            <tr>
+                <td>${v.ten}</td>
+                <td>${v.sl}</td>
+                <td>${v.gia}</td>
+                <td>${v.tt}</td>
+                <td><button class="btn btn-danger btn-sm" onclick="removeItem(${i})">X</button></td>
+            </tr>`;
+        });
+        $("#cthd").html(html);
+        $("#tongTien").text(tong);
+    }
+
+    window.removeItem = function(i){
+        cart.splice(i,1);
+        render();
+    }
+
+    $("#btnSave").click(function(){
+        $.post("hoa_don_api.php", {
+            action:'save',
+            nguoi_dung_id: $("#nguoi_dung_id").val(),
+            ngay_ban: $("#ngay_ban").val(),
+            tong_tien: $("#tongTien").text(),
+            cart: JSON.stringify(cart)
+        }, function(){
+            alert("Lưu hóa đơn thành công");
+            location.reload();
+        });
+    });
+});
+</script>
+
+</body>
+</html>
